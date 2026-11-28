@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   render:
-    if: github.repository == 'ghzserg/guppyscreen_ff5m'
+    if: github.repository == 'Lexapskov/guppyscreen_C5alt'
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -44,10 +44,10 @@ jobs:
       - name: Update gallery screenshots
         run: |
           git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config user.email '41898282+github-actions[bot]@://github.com'
           git add docs/screenshots/c5pro/*.png
           if ! git diff --cached --quiet; then
             git commit -m 'Regenerate C5 Pro screenshot gallery'
-            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git pull --rebase -X theirs origin "${GITHUB_REF_NAME}"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
