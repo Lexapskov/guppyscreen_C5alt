@@ -7,7 +7,6 @@ import sys
 import urllib.request
 from pathlib import Path
 
-OWNER_ID = 119299827  # ghzserg
 APPROVAL_LABEL = 'Готов к ревью'
 
 
@@ -18,7 +17,13 @@ def approved(pr, repository, fetch):
     if not any(re.fullmatch(r'\s*UI-Review:\s*(.+?)\s*', line, re.I)
                for line in (pr.get('body') or '').splitlines()):
         return False
-    if (pr.get('user') or {}).get('id') == OWNER_ID:
+
+    repo_info = fetch(f'https://api.github.com/repos/{repository}')
+    owner_id = (repo_info.get('owner') or {}).get('id')
+    if not owner_id:
+        return False
+
+    if (pr.get('user') or {}).get('id') == owner_id:
         return True
 
     url = f'https://api.github.com/repos/{repository}/issues/{pr["number"]}'
@@ -39,7 +44,7 @@ def approved(pr, repository, fetch):
             break
         page += 1
     return bool(latest and latest['event'] == 'labeled' and
-                (latest.get('actor') or {}).get('id') == OWNER_ID)
+                (latest.get('actor') or {}).get('id') == owner_id)
 
 
 def main():
