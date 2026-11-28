@@ -70,8 +70,8 @@ import sys
 
 model = sys.argv[1]
 info = {
-    "project_name": "guppyscreen_ff5m",
-    "project_owner": "ghzserg",
+    "project_name": "guppyscreen_C5alt",
+    "project_owner": "Lexapskov",
     "version": os.environ["GUPPYSCREEN_VERSION"],
     "asset_name": f"guppyscreen-{model}.zip",
 }
