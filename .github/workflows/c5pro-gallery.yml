@@ -44,7 +44,7 @@ jobs:
       - name: Update gallery screenshots
         run: |
           git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@://github.com'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add docs/screenshots/c5pro/*.png
           if ! git diff --cached --quiet; then
             git commit -m 'Regenerate C5 Pro screenshot gallery'
