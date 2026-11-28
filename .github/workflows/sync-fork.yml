@@ -1,7 +1,7 @@
 name: Sync Fork
 on:
   schedule:
-    - cron: '0 */3 * * *' # Проверка обновлений каждые 3 часов
+    - cron: '0 */6 * * *' # Проверка обновлений каждые 6 часов
   workflow_dispatch: # Кнопка для ручного запуска в любое время
 
 permissions:
@@ -11,6 +11,11 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: Sync upstream changes
         uses: aormsby/Fork-Sync-With-Upstream-action@v3.4.1
         with:
