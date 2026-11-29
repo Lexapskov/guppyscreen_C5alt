@@ -5,6 +5,7 @@
 #include "spdlog/spdlog.h"
 
 #include <algorithm>
+#include <algorithm>
 #include <limits>
 #include <cstdlib>
 #include <cstdlib>
@@ -213,23 +214,15 @@ void ExtruderPanel::consume(json& j) {
         tools_changed = true;
       }
 #endif
-     if (total_tools > 1 && !tiles) {
-         lv_obj_clear_flag(tools_btnmatrix, LV_OBJ_FLAG_HIDDEN);
-     } else {
-         lv_obj_add_flag(tools_btnmatrix, LV_OBJ_FLAG_HIDDEN);
-     }
-   }
+      auto active = total->find("active_tool_id");
+      if (active != total->end() && active->is_number_integer()) {
+        active_tool_id = active->get<int>();
+        active_changed = true;
+      }
+    }
 
-#ifdef GUPPY_FF5M
-   if (total_tools > 1 && !nozzle_tiles.selectable())
-     update_channel_colors(state->get_data_copy("/printer_state/zmod_color/slots"_json_pointer));
-#endif
-
-   // Синхронизируем начальный инструмент при открытии экрана
-   auto v_active = state->get_data("/printer_state/zmod_color/active_tool_id"_json_pointer);
-   if (!v_active.is_null()) {
-     int klipper_tool_id = v_active.template get<int>();
-     active_tool_id = klipper_tool_id;
+    if (tools_changed) {
+      bool tiles = false;
 #ifdef GUPPY_FF5M
       tiles = nozzle_tiles.selectable();
 #endif
@@ -262,8 +255,10 @@ void ExtruderPanel::consume(json& j) {
   if (!nozzle_tiles.empty()) {
     // У AD5X одно сопло: подпись показывает подтверждённый принтером канал.
     if (total_tools > 1 && !nozzle_tiles.selectable()) {
-      if (j.contains("/params/0/zmod_color/slots"_json_pointer))
-        update_channel_colors(j.at("/params/0/zmod_color/slots"_json_pointer));
+      if (status.contains("/zmod_color/slots"_json_pointer))
+        update_channel_colors(status.at("/zmod_color/slots"_json_pointer));
+      else if (initial)
+        update_channel_colors(json::array());
       if (auto *tile = nozzle_tiles.tile(0)) {
         const int tool = last_rendered_tool_id;
         tile->set_name(tool >= 0 && tool < total_tools && tool < 4
