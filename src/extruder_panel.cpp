@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <limits>
 #include <cstdlib>
+#include <cstdlib>
 
 LV_IMG_DECLARE(spoolman_img);
 LV_IMG_DECLARE(coldpull);
@@ -112,6 +113,17 @@ ExtruderPanel::ExtruderPanel(KWebSocketClient &websocket_client,
     dsc->rect_dsc->border_width = SensorContainer::stripe_width();
     dsc->rect_dsc->border_opa = LV_OPA_COVER;
   }, LV_EVENT_DRAW_PART_BEGIN, this);
+  lv_obj_add_event_cb(tools_btnmatrix, [](lv_event_t *e) {
+    auto *self = static_cast<ExtruderPanel *>(lv_event_get_user_data(e));
+    auto *dsc = lv_event_get_draw_part_dsc(e);
+    if (dsc->part != LV_PART_ITEMS || dsc->id >= 4 || !dsc->rect_dsc) return;
+    const uint32_t color = self->channel_colors[dsc->id];
+    if (color > 0xFFFFFF) return;
+    dsc->rect_dsc->border_color = lv_color_hex(color);
+    dsc->rect_dsc->border_side = LV_BORDER_SIDE_BOTTOM;
+    dsc->rect_dsc->border_width = SensorContainer::stripe_width();
+    dsc->rect_dsc->border_opa = LV_OPA_COVER;
+  }, LV_EVENT_DRAW_PART_BEGIN, this);
 #endif
 
   static lv_coord_t grid_main_row_dsc[] = {
@@ -201,15 +213,23 @@ void ExtruderPanel::consume(json& j) {
         tools_changed = true;
       }
 #endif
-      auto active = total->find("active_tool_id");
-      if (active != total->end() && active->is_number_integer()) {
-        active_tool_id = active->get<int>();
-        active_changed = true;
-      }
-    }
+     if (total_tools > 1 && !tiles) {
+         lv_obj_clear_flag(tools_btnmatrix, LV_OBJ_FLAG_HIDDEN);
+     } else {
+         lv_obj_add_flag(tools_btnmatrix, LV_OBJ_FLAG_HIDDEN);
+     }
+   }
 
-    if (tools_changed) {
-      bool tiles = false;
+#ifdef GUPPY_FF5M
+   if (total_tools > 1 && !nozzle_tiles.selectable())
+     update_channel_colors(state->get_data_copy("/printer_state/zmod_color/slots"_json_pointer));
+#endif
+
+   // Синхронизируем начальный инструмент при открытии экрана
+   auto v_active = state->get_data("/printer_state/zmod_color/active_tool_id"_json_pointer);
+   if (!v_active.is_null()) {
+     int klipper_tool_id = v_active.template get<int>();
+     active_tool_id = klipper_tool_id;
 #ifdef GUPPY_FF5M
       tiles = nozzle_tiles.selectable();
 #endif
@@ -242,10 +262,8 @@ void ExtruderPanel::consume(json& j) {
   if (!nozzle_tiles.empty()) {
     // У AD5X одно сопло: подпись показывает подтверждённый принтером канал.
     if (total_tools > 1 && !nozzle_tiles.selectable()) {
-      if (status.contains("/zmod_color/slots"_json_pointer))
-        update_channel_colors(status.at("/zmod_color/slots"_json_pointer));
-      else if (initial)
-        update_channel_colors(json::array());
+      if (j.contains("/params/0/zmod_color/slots"_json_pointer))
+        update_channel_colors(j.at("/params/0/zmod_color/slots"_json_pointer));
       if (auto *tile = nozzle_tiles.tile(0)) {
         const int tool = last_rendered_tool_id;
         tile->set_name(tool >= 0 && tool < total_tools && tool < 4
@@ -439,19 +457,6 @@ void ExtruderPanel::update_channel_colors(const json &slots) {
     changed = true;
   }
   if (changed) lv_obj_invalidate(tools_btnmatrix);
-}
-
-void ExtruderPanel::update_filament_color(int tool, lv_color_t color, lv_opa_t opacity, bool enabled) {
-  if (!nozzle_tiles.selectable()) return;
-  auto *tile = nozzle_tiles.tile(tool);
-  if (!tile) return;
-  const lv_color_t &configured = nozzle_tiles.nozzle(tool)->color;
-  auto *obj = tile->get_sensor();
-  if (lv_color_to32(lv_obj_get_style_border_color(obj, LV_PART_MAIN)) != lv_color_to32(color))
-    lv_obj_set_style_border_color(obj, color, LV_PART_MAIN);
-  if (lv_obj_get_style_border_opa(obj, LV_PART_MAIN) != opacity)
-    lv_obj_set_style_border_opa(obj, opacity, LV_PART_MAIN);
-  tile->set_name_colored(!enabled, &configured);
 }
 
 void ExtruderPanel::create_nozzle_tiles(const std::vector<NozzleTiles::Nozzle> &nozzles, lv_coord_t left, lv_coord_t top) {
